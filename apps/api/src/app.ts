@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import cors from '@fastify/cors';
+import { catalogRoutes } from './routes/catalog';
 import { healthRoutes } from './routes/health';
 
 export async function buildApp(opts: FastifyServerOptions = {}): Promise<FastifyInstance> {
@@ -18,6 +19,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   });
 
   await app.register(healthRoutes);
+  await app.register(catalogRoutes);
 
   return app;
 }
