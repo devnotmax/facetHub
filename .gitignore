@@ -39,3 +39,8 @@ coverage
 .turbo
 .cache
 build
+
+# Storage / Uploads (archivos subidos en disco, no el codigo en src/storage)
+/storage/
+apps/api/storage/
+**/uploads/
