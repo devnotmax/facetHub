@@ -167,7 +167,7 @@ Los puntos se otorgan **solo cuando un moderador aprueba** el aporte.
 
 ## 9. Roadmap semanal
 
-**Estado actual: Semana 2B** *(actualizar al terminar cada semana/fase)*
+**Estado actual: Semana 3** *(actualizar al terminar cada semana/fase)*
 
 Cada semana tiene un objetivo, tareas y un criterio de "terminado". Al empezar una semana, el dueño te pedirá dividirla en pasos más pequeños. No avances a la siguiente hasta que se cumpla el criterio.
 
@@ -205,14 +205,14 @@ Cada semana tiene un objetivo, tareas y un criterio de "terminado". Al empezar u
 
 ---
 
-### Semana 2B: Almacenamiento, importación y validación de archivos
+### Semana 2B: Almacenamiento, importación y validación de archivos ✅ — completada (2026-11-18)
 
 **Objetivo:** capa de almacenamiento local desacoplada, script de importación masiva y validación estricta de seguridad en archivos.
 
-- [ ] Interfaz `StorageProvider` con implementación `LocalDisk` (guardar archivos fuera de carpetas públicas, renombrar con UUID, calcular SHA-256)
-- [ ] Script `scripts/import-files.ts` para importar archivos desde una carpeta local a la estructura de storage y registrarlos en la base
-- [ ] Validación de tipos de archivo en la API por contenido/magic bytes (rechazar `.exe`, `.sh`, `.bat`, `.py`, etc. por contenido real, no solo extensión)
-- [ ] Tests unitarios/integración para `StorageProvider` y validador de archivos
+- [x] Interfaz `StorageProvider` con implementación `LocalDisk` (guardar archivos fuera de carpetas públicas, renombrar con UUID, calcular SHA-256)
+- [x] Script `scripts/import-files.ts` para importar archivos desde una carpeta local a la estructura de storage y registrarlos en la base (`pnpm import-files`)
+- [x] Validación de tipos de archivo en la API por contenido/magic bytes (rechazar `.exe`, `.sh`, `.bat`, `.py`, etc. por contenido real, no solo extensión)
+- [x] Tests unitarios/integración para `StorageProvider` y validador de archivos
 
 **Terminado cuando:** los archivos importados quedan guardados en disco seguro con UUID y SHA-256, registrados en la base de datos, y los archivos ejecutables/peligrosos son rechazados por contenido real.
 
