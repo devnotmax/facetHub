@@ -14,6 +14,7 @@
     "db:migrate": "pnpm --filter @facet/api db:migrate",
     "db:push": "pnpm --filter @facet/api db:push",
     "db:seed": "pnpm --filter @facet/api db:seed",
+    "import-files": "pnpm --filter @facet/api exec tsx ../../scripts/import-files.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "pnpm -r run typecheck",
