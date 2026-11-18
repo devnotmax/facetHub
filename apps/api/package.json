@@ -8,15 +8,22 @@
     "build": "tsup",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx --env-file=../../.env src/db/seed.ts"
   },
   "dependencies": {
     "@facet/shared": "workspace:*",
     "@fastify/cors": "^10.0.2",
-    "fastify": "^5.2.1"
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.2.1",
+    "postgres": "^4.1.1"
   },
   "devDependencies": {
     "@types/node": "^22.13.9",
+    "drizzle-kit": "^0.31.11",
     "tsup": "^8.4.0",
     "tsx": "^4.19.3",
     "vitest": "^3.0.7"
