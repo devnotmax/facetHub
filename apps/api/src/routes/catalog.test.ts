@@ -1,6 +1,7 @@
 import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
+import { SESSION_COOKIE_NAME, signSession } from '../auth/session';
 import { db } from '../db';
 import { practicals, subjectSections, users } from '../db/schema';
 import { eq } from 'drizzle-orm';
@@ -138,7 +139,7 @@ describe('Catalog Endpoints', () => {
     }
   });
 
-  it('AUTORIZACIÓN: GET /practicals/:id muestra código y explicación a un usuario donante', async () => {
+  it('SEGURIDAD: GET /practicals/:id ignora header x-user-id falsificado', async () => {
     const [tp] = await db.select().from(practicals).limit(1);
     assert(tp, 'El práctico debe existir');
 
@@ -147,6 +148,36 @@ describe('Catalog Endpoints', () => {
       url: `/practicals/${tp.id}`,
       headers: {
         'x-user-id': donorUserId,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    for (const step of body.exercises[0].steps) {
+      expect(step.isLocked).toBe(true);
+      expect(step.explanation).toBeNull();
+      expect(step.codeSnippet).toBeNull();
+    }
+  });
+
+  it('AUTORIZACIÓN: GET /practicals/:id muestra código y explicación a un usuario donante con sesión', async () => {
+    const [tp] = await db.select().from(practicals).limit(1);
+    assert(tp, 'El práctico debe existir');
+
+    const donorToken = signSession({
+      id: donorUserId,
+      email: 'donor_test@facet.unt.edu.ar',
+      name: 'Estudiante Donante',
+      role: 'user',
+      isDonor: true,
+      points: 100,
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/practicals/${tp.id}`,
+      headers: {
+        cookie: `${SESSION_COOKIE_NAME}=${donorToken}`,
       },
     });
 
@@ -161,5 +192,41 @@ describe('Catalog Endpoints', () => {
       expect(typeof step.codeSnippet).toBe('string');
       expect(step.codeSnippet.length).toBeGreaterThan(0);
     }
+  });
+
+  it('SEGURIDAD: GET /sections/:id/resources bloquea sección premium sin acceso (403) y permite a donante (200)', async () => {
+    const [premiumSection] = await db
+      .select()
+      .from(subjectSections)
+      .where(eq(subjectSections.isPremium, true))
+      .limit(1);
+
+    assert(premiumSection, 'Debe existir una sección premium');
+
+    const unauthRes = await app.inject({
+      method: 'GET',
+      url: `/sections/${premiumSection.id}/resources`,
+    });
+    expect(unauthRes.statusCode).toBe(403);
+    expect(unauthRes.json().error.code).toBe('PREMIUM_REQUIRED');
+
+    const donorToken = signSession({
+      id: donorUserId,
+      email: 'donor_test@facet.unt.edu.ar',
+      name: 'Estudiante Donante',
+      role: 'user',
+      isDonor: true,
+      points: 100,
+    });
+
+    const donorRes = await app.inject({
+      method: 'GET',
+      url: `/sections/${premiumSection.id}/resources`,
+      headers: {
+        cookie: `${SESSION_COOKIE_NAME}=${donorToken}`,
+      },
+    });
+    expect(donorRes.statusCode).toBe(200);
+    expect(Array.isArray(donorRes.json())).toBe(true);
   });
 });

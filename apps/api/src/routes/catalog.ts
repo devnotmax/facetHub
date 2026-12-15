@@ -1,5 +1,7 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
+import { getSessionUser, hasPremiumAccess } from '../auth/guard';
+import { getCached, setCached } from '../cache/catalog-cache';
 import { db } from '../db';
 import {
   careers,
@@ -11,16 +13,145 @@ import {
   subjectPrerequisites,
   subjectSections,
   subjects,
-  users,
 } from '../db/schema';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(id: string): boolean {
+  return UUID_REGEX.test(id);
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
 
 export const catalogRoutes: FastifyPluginAsync = async (app) => {
   const premiumThreshold = Number.parseInt(process.env.PREMIUM_THRESHOLD ?? '500', 10);
 
-  // 1. GET /careers - Listado de carreras
+  // 1. GET /careers - Listado de carreras con cantidad de materias
   app.get('/careers', async () => {
-    const allCareers = await db.select().from(careers).orderBy(asc(careers.name));
-    return allCareers;
+    const cacheKey = 'careers:all';
+    const cached = getCached<unknown[]>(cacheKey);
+    if (cached) return cached;
+
+    const rows = await db
+      .select({
+        id: careers.id,
+        name: careers.name,
+        slug: careers.slug,
+        description: careers.description,
+        durationYears: careers.durationYears,
+        createdAt: careers.createdAt,
+        subjectCount: count(subjectCareers.subjectId),
+      })
+      .from(careers)
+      .leftJoin(subjectCareers, eq(careers.id, subjectCareers.careerId))
+      .groupBy(careers.id)
+      .orderBy(asc(careers.name));
+
+    const result = rows.map((row) => ({
+      ...row,
+      subjectCount: Number(row.subjectCount),
+    }));
+    setCached(cacheKey, result);
+    return result;
+  });
+
+  // 1b. GET /subjects - Listado general de materias (filtros opcionales: careerId, careerSlug, q)
+  app.get<{
+    Querystring: { careerId?: string; careerSlug?: string; q?: string };
+  }>('/subjects', async (request, reply) => {
+    const { careerId, careerSlug, q } = request.query;
+    const normalizedQuery = q?.trim().slice(0, 100) ?? '';
+
+    if (careerId && !isValidUuid(careerId)) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'ID de carrera inválido.',
+        },
+      });
+    }
+
+    const cacheKey = `subjects:${careerId ?? ''}:${careerSlug ?? ''}:${normalizedQuery}`;
+    const cached = getCached<unknown[]>(cacheKey);
+    if (cached) return cached;
+
+    if (careerSlug) {
+      const [career] = await db
+        .select({ id: careers.id })
+        .from(careers)
+        .where(eq(careers.slug, careerSlug))
+        .limit(1);
+
+      if (!career) return [];
+
+      const result = await db
+        .select({
+          id: subjects.id,
+          name: subjects.name,
+          slug: subjects.slug,
+          description: subjects.description,
+          coverImageUrl: subjects.coverImageUrl,
+          year: subjects.year,
+          module: subjects.module,
+          careerId: subjects.careerId,
+          resourceCount: subjects.resourceCount,
+          createdAt: subjects.createdAt,
+          updatedAt: subjects.updatedAt,
+        })
+        .from(subjects)
+        .innerJoin(subjectCareers, eq(subjects.id, subjectCareers.subjectId))
+        .where(eq(subjectCareers.careerId, career.id))
+        .orderBy(asc(subjects.year), asc(subjects.module), asc(subjects.name));
+
+      setCached(cacheKey, result);
+      return result;
+    }
+
+    if (careerId) {
+      const result = await db
+        .select({
+          id: subjects.id,
+          name: subjects.name,
+          slug: subjects.slug,
+          description: subjects.description,
+          coverImageUrl: subjects.coverImageUrl,
+          year: subjects.year,
+          module: subjects.module,
+          careerId: subjects.careerId,
+          resourceCount: subjects.resourceCount,
+          createdAt: subjects.createdAt,
+          updatedAt: subjects.updatedAt,
+        })
+        .from(subjects)
+        .innerJoin(subjectCareers, eq(subjects.id, subjectCareers.subjectId))
+        .where(eq(subjectCareers.careerId, careerId))
+        .orderBy(asc(subjects.year), asc(subjects.module), asc(subjects.name));
+
+      setCached(cacheKey, result);
+      return result;
+    }
+
+    if (normalizedQuery.length > 0) {
+      const pattern = `%${escapeLikePattern(normalizedQuery)}%`;
+      const result = await db
+        .select()
+        .from(subjects)
+        .where(or(ilike(subjects.name, pattern), ilike(subjects.description, pattern)))
+        .orderBy(desc(subjects.resourceCount), asc(subjects.name));
+
+      setCached(cacheKey, result);
+      return result;
+    }
+
+    const result = await db
+      .select()
+      .from(subjects)
+      .orderBy(desc(subjects.resourceCount), asc(subjects.year), asc(subjects.module), asc(subjects.name));
+
+    setCached(cacheKey, result);
+    return result;
   });
 
   // 2. GET /careers/:slug/subjects - Materias de una carrera
@@ -118,6 +249,14 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
   // 5. GET /sections/:id/resources - Recursos de una sección
   app.get<{ Params: { id: string } }>('/sections/:id/resources', async (request, reply) => {
     const { id } = request.params;
+    if (!isValidUuid(id)) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'ID de sección inválido.',
+        },
+      });
+    }
 
     const [section] = await db
       .select()
@@ -134,18 +273,51 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
+    const sessionUser = getSessionUser(request);
+    const canAccessPremium = hasPremiumAccess(sessionUser, premiumThreshold);
+
+    if (section.isPremium && !canAccessPremium) {
+      return reply.status(403).send({
+        error: {
+          code: 'PREMIUM_REQUIRED',
+          message: 'Necesitás ser usuario donante o alcanzar el umbral de puntos para acceder a esta sección.',
+        },
+      });
+    }
+
     const sectionResources = await db
       .select()
       .from(resources)
-      .where(eq(resources.sectionId, id))
+      .where(and(eq(resources.sectionId, id), eq(resources.status, 'approved')))
       .orderBy(asc(resources.title));
 
-    return sectionResources;
+    return sectionResources.map((resource) => {
+      if (resource.isPremium && !canAccessPremium) {
+        return {
+          ...resource,
+          fileId: null,
+          externalUrl: null,
+          isLocked: true,
+        };
+      }
+      return {
+        ...resource,
+        isLocked: false,
+      };
+    });
   });
 
   // 6. GET /practicals/:id - Trabajo Práctico con filtrado backend de pasos premium
   app.get<{ Params: { id: string } }>('/practicals/:id', async (request, reply) => {
     const { id } = request.params;
+    if (!isValidUuid(id)) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'ID de trabajo práctico inválido.',
+        },
+      });
+    }
 
     const [practical] = await db
       .select()
@@ -162,29 +334,9 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
-    // Verificación de autorización de contenido premium en backend
-    const userIdHeader = request.headers['x-user-id'];
-    let hasPremiumAccess = false;
-
-    if (userIdHeader && typeof userIdHeader === 'string') {
-      const [user] = await db
-        .select({
-          isDonor: users.isDonor,
-          points: users.points,
-          role: users.role,
-        })
-        .from(users)
-        .where(eq(users.id, userIdHeader))
-        .limit(1);
-
-      if (user) {
-        hasPremiumAccess =
-          user.role === 'admin' ||
-          user.role === 'moderator' ||
-          user.isDonor ||
-          user.points >= premiumThreshold;
-      }
-    }
+    // Verificación de autorización de contenido premium en backend (solo sesión firmada)
+    const sessionUser = getSessionUser(request);
+    const canAccessPremium = hasPremiumAccess(sessionUser, premiumThreshold);
 
     // Buscamos los ejercicios del práctico
     const exercises = await db
@@ -203,7 +355,7 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
           .orderBy(asc(exerciseSteps.order));
 
         const sanitizedSteps = steps.map((step) => {
-          if (!hasPremiumAccess) {
+          if (!canAccessPremium) {
             // SEGURIDAD: Nunca enviar explicación ni código a usuarios sin acceso
             return {
               id: step.id,
