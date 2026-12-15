@@ -1,32 +1,210 @@
-import React from 'react';
-import { HealthStatus } from '@/components/HealthStatus';
-import { BookOpen } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { AuthUser } from '@facet/shared';
+import type { DemoRole } from '@/lib/mock-data';
+import { parseViewFromLocation, viewToUrl } from '@/lib/navigation';
+import type { View } from '@/types/navigation';
+import { LoginModal } from '@/components/auth/LoginModal';
+import { Navbar } from '@/components/layout/Navbar';
+import { DemoRoleToggle } from '@/components/layout/DemoRoleToggle';
+import { Footer } from '@/components/layout/Footer';
+import { ToastProvider, useToast } from '@/components/ui/ToastProvider';
+import { AdminView } from '@/features/admin/AdminView';
+import { HomeView } from '@/features/home/HomeView';
+import { SubjectsView } from '@/features/subjects/SubjectsView';
+import { SubjectView } from '@/features/subject/SubjectView';
+import { PracticalView } from '@/features/practical/PracticalView';
+import { getMe, logout } from '@/services/auth';
 
-export const App: React.FC = () => {
+function AppShell() {
+  const { showToast } = useToast();
+  const [role, setRole] = useState<DemoRole>('visitor');
+  const [view, setView] = useState<View>(() => parseViewFromLocation());
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
+
+  const openAuthModal = useCallback((mode: 'login' | 'signup' = 'login') => {
+    setAuthModalMode(mode);
+    setLoginOpen(true);
+  }, []);
+
+  const navigate = useCallback((nextView: View, replace = false) => {
+    setView(nextView);
+    const nextUrl = viewToUrl(nextView);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      if (replace) {
+        window.history.replaceState(null, '', nextUrl);
+      } else {
+        window.history.pushState(null, '', nextUrl);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setView(parseViewFromLocation());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getMe()
+      .then((sessionUser) => {
+        if (active) setUser(sessionUser);
+      })
+      .catch(() => {
+        // Si la API no responde al iniciar, seguimos en modo visitante
+      })
+      .finally(() => {
+        if (active) setAuthResolved(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authResolved) return;
+    if (view.name === 'admin' && user?.role !== 'admin') {
+      navigate({ name: 'home' }, true);
+      if (!user) {
+        setLoginOpen(true);
+      }
+    }
+  }, [authResolved, view.name, user, navigate]);
+
+  const isDonor = Boolean(user?.isDonor || role === 'donor');
+
+  const goHome = () => navigate({ name: 'home' });
+  const openSubjects = (careerId?: string, query?: string) =>
+    navigate({ name: 'subjects', careerId, query });
+  const openSubject = (subjectId: string) => navigate({ name: 'subject', subjectId });
+  const openAdmin = () => {
+    if (user?.role === 'admin') {
+      navigate({ name: 'admin' });
+    } else if (!user) {
+      setLoginOpen(true);
+    }
+  };
+
+  const openPractical = (practicalId: string) => {
+    if (view.name === 'subject') {
+      navigate({ name: 'practical', practicalId, subjectId: view.subjectId });
+    }
+  };
+
+  const goBackToSubject = () => {
+    if (view.name === 'practical') {
+      navigate({ name: 'subject', subjectId: view.subjectId });
+    }
+  };
+
+  async function handleLogout() {
+    try {
+      await logout();
+    } finally {
+      setUser(null);
+      if (view.name === 'admin') {
+        navigate({ name: 'home' }, true);
+      }
+    }
+  }
+
+  function handleLoginSuccess(loggedInUser: AuthUser) {
+    setUser(loggedInUser);
+    setLoginOpen(false);
+    if (loggedInUser.role === 'admin') {
+      showToast({
+        title: `Bienvenido, ${loggedInUser.name}`,
+        description: 'Panel de administración habilitado.',
+        variant: 'success',
+      });
+      navigate({ name: 'admin' });
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-6 md:p-8">
-      <header className="max-w-2xl mx-auto w-full text-center space-y-2 py-4">
-        <div className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
-          <BookOpen className="size-3.5" />
-          <span>FACET Recursos • UNT</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-          Material de estudio para la FACET
-        </h1>
-        <p className="text-sm text-muted-foreground max-w-md mx-auto">
-          Apuntes, resúmenes, parciales y resoluciones organizados por carrera, año y materia.
-        </p>
-      </header>
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <Navbar
+        activeView={view}
+        user={user}
+        onGoHome={goHome}
+        onExploreSubjects={() => openSubjects()}
+        onOpenAdmin={openAdmin}
+        onSearch={(query) => {
+          if (query.trim().length > 0) {
+            openSubjects(undefined, query);
+          }
+        }}
+        onLoginClick={() => openAuthModal('login')}
+        onSignupClick={() => openAuthModal('signup')}
+        onLogoutClick={handleLogout}
+      />
 
-      <main className="max-w-md mx-auto w-full my-auto py-6">
-        <HealthStatus />
+      <main className="flex-1">
+        {view.name === 'home' && (
+          <HomeView
+            onOpenSubject={openSubject}
+            onExploreSubjects={(careerId) => openSubjects(careerId)}
+            onSearch={(query) => openSubjects(undefined, query)}
+            onContribute={() => {
+              if (!user) {
+                setLoginOpen(true);
+              }
+            }}
+          />
+        )}
+
+        {view.name === 'subjects' && (
+          <SubjectsView
+            initialCareerId={view.careerId}
+            initialQuery={view.query}
+            onOpenSubject={openSubject}
+            onBack={goHome}
+          />
+        )}
+
+        {view.name === 'subject' && (
+          <SubjectView
+            subjectId={view.subjectId}
+            isDonor={isDonor}
+            isAuthenticated={Boolean(user)}
+            onRequireLogin={() => setLoginOpen(true)}
+            onBack={() => openSubjects()}
+            onOpenPractical={openPractical}
+          />
+        )}
+
+        {view.name === 'practical' && (
+          <PracticalView practicalId={view.practicalId} role={role} onBack={goBackToSubject} />
+        )}
+
+        {view.name === 'admin' && user?.role === 'admin' && (
+          <AdminView user={user} onBack={goHome} />
+        )}
       </main>
 
-      <footer className="max-w-2xl mx-auto w-full text-center py-4 border-t border-border/40 text-xs text-muted-foreground">
-        <p>FACET Recursos &copy; {new Date().getFullYear()} • Semana 1: Base del proyecto</p>
-      </footer>
+      <Footer onGoHome={goHome} />
+      <DemoRoleToggle role={role} onChangeRole={setRole} />
+
+      <LoginModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onSuccess={handleLoginSuccess}
+        mode={authModalMode}
+      />
     </div>
   );
-};
+}
 
-export default App;
+export default function App() {
+  return (
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
+  );
+}
