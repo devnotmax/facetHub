@@ -14,6 +14,7 @@ export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   googleId: varchar('google_id', { length: 255 }).unique(),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  passwordHash: text('password_hash'),
   name: varchar('name', { length: 255 }).notNull(),
   lastName: varchar('last_name', { length: 255 }),
   alias: varchar('alias', { length: 100 }),
