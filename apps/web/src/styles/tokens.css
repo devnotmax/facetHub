@@ -1,0 +1,157 @@
+/*
+ * ============================================================
+ *  FacetHub — Design Tokens
+ *  Editá este archivo para cambiar la paleta de colores.
+ *
+ *  Estructura:
+ *    1. Escala de color base (azul como acento)
+ *    2. Variables semánticas (tema claro)
+ *    3. Variables semánticas (tema oscuro)
+ *    4. Tipografía y radios
+ * ============================================================
+ */
+
+/* ----------------------------------------------------------
+   1. ESCALA DE COLOR BASE
+      Paleta azul como acento principal. Neutros azulados.
+      ---------------------------------------------------------- */
+@theme {
+  /* ── Acento: Azul FacetHub ── */
+  --color-indigo-50:  oklch(0.965 0.016 258);
+  --color-indigo-100: oklch(0.932 0.032 258);
+  --color-indigo-200: oklch(0.875 0.062 258);
+  --color-indigo-300: oklch(0.785 0.115 258);
+  --color-indigo-400: oklch(0.680 0.168 258);
+  --color-indigo-500: oklch(0.575 0.215 258);  /* ← color principal */
+  --color-indigo-600: oklch(0.505 0.220 258);
+  --color-indigo-700: oklch(0.425 0.195 258);
+  --color-indigo-800: oklch(0.355 0.160 258);
+  --color-indigo-900: oklch(0.280 0.115 258);
+  --color-indigo-950: oklch(0.195 0.080 258);
+
+  /* ── Neutros: Azul marino / Slate frío ── */
+  --color-slate-50:  oklch(0.982 0.004 255);
+  --color-slate-100: oklch(0.962 0.008 255);
+  --color-slate-200: oklch(0.924 0.012 255);
+  --color-slate-300: oklch(0.865 0.018 255);
+  --color-slate-400: oklch(0.710 0.026 255);
+  --color-slate-500: oklch(0.550 0.028 255);
+  --color-slate-600: oklch(0.435 0.026 255);
+  --color-slate-700: oklch(0.350 0.024 255);
+  --color-slate-800: oklch(0.220 0.024 258);
+  --color-slate-900: oklch(0.155 0.022 258);
+  --color-slate-950: oklch(0.105 0.018 258);
+
+  /* ── Semánticos: estado ── */
+  --color-success-500: oklch(0.640 0.150 145);
+  --color-warning-500: oklch(0.760 0.160 70);
+  --color-danger-500:  oklch(0.600 0.230 25);
+
+  /* ── Tipografía ── */
+  --font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', monospace;
+
+  /* ── Radios ── */
+  --radius-sm:   0.25rem;
+  --radius-md:   0.5rem;
+  --radius-lg:   0.75rem;
+  --radius-xl:   1rem;
+  --radius-2xl:  1.5rem;
+  --radius-3xl:  2rem;
+  --radius-full: 9999px;
+}
+
+/* ----------------------------------------------------------
+   2. TEMA CLARO (variables semánticas)
+   ---------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Fondos */
+  --color-background:      var(--color-slate-50);
+  --color-surface:         oklch(1 0 0);
+  --color-surface-raised:  oklch(1 0 0);
+  --color-surface-overlay: oklch(1 0 0 / 0.9);
+
+  /* Texto */
+  --color-foreground:       var(--color-slate-900);
+  --color-foreground-muted: var(--color-slate-500);
+  --color-foreground-faint: var(--color-slate-400);
+
+  /* Acento / Primario */
+  --color-primary:              var(--color-indigo-600);
+  --color-primary-hover:        var(--color-indigo-700);
+  --color-primary-active:       var(--color-indigo-800);
+  --color-primary-subtle:       var(--color-indigo-50);
+  --color-primary-subtle-hover: var(--color-indigo-100);
+  --color-on-primary:           oklch(1 0 0);
+
+  /* Bordes */
+  --color-border:        var(--color-slate-200);
+  --color-border-strong: var(--color-slate-300);
+  --color-border-focus:  var(--color-indigo-500);
+
+  /* Interactivos neutros */
+  --color-muted:       var(--color-slate-100);
+  --color-muted-hover: var(--color-slate-200);
+
+  /* Estados */
+  --color-success: var(--color-success-500);
+  --color-warning: var(--color-warning-500);
+  --color-danger:  var(--color-danger-500);
+
+  /* Ring de foco */
+  --color-ring: var(--color-indigo-500);
+
+  /* Código (editor) */
+  --color-code-bg:        var(--color-slate-950);
+  --color-code-fg:        var(--color-slate-100);
+  --color-code-border:    oklch(1 0 0 / 0.08);
+  --color-code-highlight: var(--color-indigo-500);
+  --color-code-line-new:  oklch(0.575 0.215 258 / 0.15);
+}
+
+/* ----------------------------------------------------------
+   3. TEMA OSCURO
+   ---------------------------------------------------------- */
+.dark {
+  color-scheme: dark;
+
+  /* Fondos */
+  --color-background:      var(--color-slate-950);
+  --color-surface:         var(--color-slate-900);
+  --color-surface-raised:  var(--color-slate-800);
+  --color-surface-overlay: oklch(0.105 0.018 258 / 0.9);
+
+  /* Texto */
+  --color-foreground:       var(--color-slate-50);
+  --color-foreground-muted: var(--color-slate-400);
+  --color-foreground-faint: var(--color-slate-500);
+
+  /* Acento / Primario */
+  --color-primary:              var(--color-indigo-400);
+  --color-primary-hover:        var(--color-indigo-300);
+  --color-primary-active:       var(--color-indigo-500);
+  --color-primary-subtle:       oklch(0.575 0.215 258 / 0.16);
+  --color-primary-subtle-hover: oklch(0.575 0.215 258 / 0.26);
+  --color-on-primary:           var(--color-slate-950);
+
+  /* Bordes */
+  --color-border:        var(--color-slate-800);
+  --color-border-strong: var(--color-slate-700);
+  --color-border-focus:  var(--color-indigo-400);
+
+  /* Interactivos neutros */
+  --color-muted:       var(--color-slate-800);
+  --color-muted-hover: var(--color-slate-700);
+
+  /* Ring de foco */
+  --color-ring: var(--color-indigo-400);
+
+  /* Código (editor) */
+  --color-code-bg:        var(--color-slate-950);
+  --color-code-fg:        var(--color-slate-100);
+  --color-code-border:    oklch(1 0 0 / 0.08);
+  --color-code-highlight: var(--color-indigo-400);
+  --color-code-line-new:  oklch(0.575 0.215 258 / 0.20);
+}

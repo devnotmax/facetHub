@@ -1,15 +1,18 @@
-import React, { useEffect, useState, useCallback } from 'react';
+/**
+ * HealthStatus — Verifica la conexión con la API Fastify.
+ * Reescrito sin dependencias de shadcn/ui para usar
+ * clases Tailwind directamente con nuestros tokens.
+ */
+import { useEffect, useState, useCallback } from 'react';
 import { type HealthCheckResponse, healthCheckResponseSchema } from '@facet/shared';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Activity, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface HealthStatusProps {
   apiUrl?: string;
 }
 
-export const HealthStatus: React.FC<HealthStatusProps> = ({ apiUrl = '/health' }) => {
+export function HealthStatus({ apiUrl = '/health' }: HealthStatusProps) {
   const [state, setState] = useState<'loading' | 'connected' | 'error'>('loading');
   const [data, setData] = useState<HealthCheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,40 +47,38 @@ export const HealthStatus: React.FC<HealthStatusProps> = ({ apiUrl = '/health' }
   }, [checkHealth]);
 
   return (
-    <Card className="w-full max-w-md mx-auto shadow-sm border-border bg-card text-card-foreground">
-      <CardHeader className="p-4 sm:p-6 pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Activity className="size-5 text-primary" />
-            <CardTitle className="text-lg sm:text-xl font-semibold">Estado del servidor</CardTitle>
-          </div>
-          {state === 'loading' && (
-            <Badge variant="outline" className="text-muted-foreground animate-pulse">
-              Comprobando...
-            </Badge>
-          )}
-          {state === 'connected' && (
-            <Badge
-              variant="default"
-              className="bg-emerald-600 hover:bg-emerald-600 text-white gap-1"
-            >
-              <CheckCircle2 className="size-3.5" /> Conectado
-            </Badge>
-          )}
-          {state === 'error' && (
-            <Badge variant="destructive" className="gap-1">
-              <AlertCircle className="size-3.5" /> Error
-            </Badge>
-          )}
+    <div className="w-full max-w-md mx-auto rounded-xl border border-border bg-surface shadow-sm">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 p-4 sm:p-5 border-b border-border">
+        <div className="flex items-center gap-2">
+          <Activity className="size-5 text-primary" />
+          <h2 className="text-base font-semibold text-foreground">Estado del servidor</h2>
         </div>
-        <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Verificación de conectividad entre el frontend y la API Fastify.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="p-4 sm:p-6 pt-0 space-y-4">
         {state === 'loading' && (
-          <div className="flex items-center justify-center py-6 text-muted-foreground text-sm gap-2">
+          <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-foreground-muted animate-pulse">
+            Comprobando...
+          </span>
+        )}
+        {state === 'connected' && (
+          <span className="flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+            <CheckCircle2 className="size-3.5" /> Conectado
+          </span>
+        )}
+        {state === 'error' && (
+          <span className="flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+            <AlertCircle className="size-3.5" /> Error
+          </span>
+        )}
+      </div>
+
+      {/* Contenido */}
+      <div className="p-4 sm:p-5 space-y-4">
+        <p className="text-xs text-foreground-muted">
+          Verificación de conectividad entre el frontend y la API Fastify.
+        </p>
+
+        {state === 'loading' && (
+          <div className="flex items-center justify-center py-6 text-foreground-muted text-sm gap-2">
             <RefreshCw className="size-4 animate-spin text-primary" />
             <span>Consultando salud de la API...</span>
           </div>
@@ -85,56 +86,62 @@ export const HealthStatus: React.FC<HealthStatusProps> = ({ apiUrl = '/health' }
 
         {state === 'connected' && data && (
           <div className="space-y-3">
-            <div className="bg-muted/50 rounded-lg p-3 text-xs sm:text-sm space-y-1.5 border border-border/50">
+            <div className="rounded-lg bg-muted border border-border p-3 text-xs sm:text-sm space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Estado del backend:</span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-400 uppercase">
-                  {data.status}
-                </span>
+                <span className="text-foreground-muted">Estado del backend:</span>
+                <span className="font-medium text-green-600 dark:text-green-400 uppercase">{data.status}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Tiempo activo:</span>
+                <span className="text-foreground-muted">Tiempo activo:</span>
                 <span className="font-mono font-medium">{data.uptime} s</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Último reporte:</span>
+                <span className="text-foreground-muted">Último reporte:</span>
                 <span className="font-mono text-[11px] sm:text-xs">
                   {new Date(data.timestamp).toLocaleTimeString()}
                 </span>
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={checkHealth}
-              className="w-full gap-2 text-xs sm:text-sm"
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-lg border border-border',
+                'px-4 py-2 text-xs sm:text-sm font-medium text-foreground',
+                'transition hover:bg-muted',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )}
             >
               <RefreshCw className="size-3.5" />
               Verificar de nuevo
-            </Button>
+            </button>
           </div>
         )}
 
         {state === 'error' && (
           <div className="space-y-3">
-            <div className="rounded-lg p-3 text-xs sm:text-sm bg-destructive/10 text-destructive border border-destructive/20 space-y-1">
+            <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3 text-xs sm:text-sm text-red-700 dark:text-red-400 space-y-1">
               <p className="font-medium">No se pudo contactar con la API</p>
-              <p className="text-[11px] sm:text-xs opacity-90">{error}</p>
+              <p className="opacity-90">{error}</p>
             </div>
 
-            <Button
-              variant="default"
-              size="sm"
+            <button
+              type="button"
               onClick={checkHealth}
-              className="w-full gap-2 text-xs sm:text-sm"
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-lg',
+                'bg-primary px-4 py-2 text-xs sm:text-sm font-medium text-on-primary',
+                'transition hover:bg-primary-hover',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )}
             >
               <RefreshCw className="size-3.5" />
               Reintentar conexión
-            </Button>
+            </button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
-};
+}
