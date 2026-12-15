@@ -19,6 +19,52 @@ export const healthCheckResponseSchema = z.object({
 
 export type HealthCheckResponse = z.infer<typeof healthCheckResponseSchema>;
 
+// --- Auth ---
+export const userRoleSchema = z.enum(['user', 'moderator', 'admin']);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
+export const authUserSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  name: z.string(),
+  role: userRoleSchema,
+  isDonor: z.boolean(),
+  points: z.number().int(),
+});
+
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const loginRequestSchema = z.object({
+  email: z.string().trim().email('Ingresá un email válido'),
+  password: z.string().min(1, 'Ingresá tu contraseña'),
+});
+
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const registerRequestSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Ingresá tu nombre (mínimo 2 caracteres)')
+    .max(100, 'El nombre no puede superar los 100 caracteres'),
+  lastName: z
+    .string()
+    .trim()
+    .max(100, 'El apellido no puede superar los 100 caracteres')
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .email('Ingresá un email válido')
+    .max(255, 'El email es demasiado largo'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .max(128, 'La contraseña no puede superar los 128 caracteres'),
+});
+
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
 // --- Careers ---
 export const careerSchema = z.object({
   id: z.string().uuid(),
@@ -26,10 +72,33 @@ export const careerSchema = z.object({
   slug: z.string(),
   description: z.string().nullable().optional(),
   durationYears: z.number().int(),
+  subjectCount: z.number().int().nonnegative().optional(),
   createdAt: z.string().datetime().optional(),
 });
 
 export type Career = z.infer<typeof careerSchema>;
+
+export const createCareerSchema = z.object({
+  name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(255),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(255)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'El slug solo puede contener minúsculas, números y guiones')
+    .optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  durationYears: z.number().int().min(1).max(10).default(3),
+});
+
+export type CreateCareerInput = z.infer<typeof createCareerSchema>;
+
+export const updateCareerSchema = createCareerSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'Debés enviar al menos un campo para actualizar' }
+);
+
+export type UpdateCareerInput = z.infer<typeof updateCareerSchema>;
 
 // --- Subjects ---
 export const subjectPrerequisiteSchema = z.object({
@@ -56,6 +125,33 @@ export const subjectSchema = z.object({
 });
 
 export type Subject = z.infer<typeof subjectSchema>;
+
+export const createSubjectSchema = z.object({
+  name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(255),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(255)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'El slug solo puede contener minúsculas, números y guiones')
+    .optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  coverImageUrl: z.string().trim().url('URL de portada inválida').nullable().optional(),
+  year: z.number().int().min(1).max(7),
+  module: z.number().int().min(1).max(12),
+  careerId: z.string().uuid().nullable().optional(),
+  careerIds: z.array(z.string().uuid()).optional(),
+  prerequisiteIds: z.array(z.string().uuid()).optional(),
+});
+
+export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
+
+export const updateSubjectSchema = createSubjectSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'Debés enviar al menos un campo para actualizar' }
+);
+
+export type UpdateSubjectInput = z.infer<typeof updateSubjectSchema>;
 
 // --- Subject Sections ---
 export const subjectSectionSchema = z.object({
