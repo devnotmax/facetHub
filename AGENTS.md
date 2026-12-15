@@ -265,6 +265,7 @@ Cada semana tiene un objetivo, tareas y un criterio de "terminado". Al empezar u
 - [ ] Perfil: nombre, apellido, alias, foto, carrera
 - [ ] Roles (`user`, `moderator`, `admin`) con permisos en el backend
 - [ ] Favoritos
+- [ ] Suscripción a materias y notificaciones: el usuario puede suscribirse a una materia y habilitar un toggle para recibir un email y/o notificación en su cuenta cada vez que se agregue un nuevo recurso a esa materia
 - [ ] **Panel de admin** para gestión de contenido:
   - Crear/editar/eliminar carreras, materias y secciones
   - Subir archivos y asignarlos a una sección (drag & drop o selector)
